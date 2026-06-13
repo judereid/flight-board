@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoundingBox } from "../domain/boundingBox.js";
+import { RateLimitError, UpstreamError } from "./errors.js";
 import { createOpenSkyProvider } from "./openSkyProvider.js";
 
 const box: BoundingBox = {
@@ -62,17 +63,17 @@ const sample = {
   ],
 };
 
-function fakeFetch(): typeof fetch {
+function fetchReturning(body: unknown, status = 200): typeof fetch {
   return (async () =>
-    new Response(JSON.stringify(sample), {
-      status: 200,
+    new Response(JSON.stringify(body), {
+      status,
       headers: { "Content-Type": "application/json" },
     })) as unknown as typeof fetch;
 }
 
 describe("OpenSkyProvider mapping", () => {
   it("maps state vectors to the Flight model, trimming and dropping unplaceable rows", async () => {
-    const provider = createOpenSkyProvider(fakeFetch());
+    const provider = createOpenSkyProvider(fetchReturning(sample));
     const flights = await provider.getFlights(box);
 
     expect(flights).toEqual([
@@ -107,12 +108,46 @@ describe("OpenSkyProvider mapping", () => {
     }) as unknown as typeof fetch;
 
     const provider = createOpenSkyProvider(spyFetch);
-    const flights = await provider.getFlights(box);
+    await provider.getFlights(box);
 
-    expect(flights).toEqual([]);
     expect(calledUrl).toContain("lamin=-41.5");
     expect(calledUrl).toContain("lomin=174.5");
     expect(calledUrl).toContain("lamax=-41.1");
     expect(calledUrl).toContain("lomax=175");
+  });
+});
+
+describe("OpenSkyProvider failure modes", () => {
+  it("returns [] for an empty upstream response (no flights, not an error)", async () => {
+    const empty = createOpenSkyProvider(
+      fetchReturning({ time: 0, states: [] }),
+    );
+    expect(await empty.getFlights(box)).toEqual([]);
+
+    const nullStates = createOpenSkyProvider(
+      fetchReturning({ time: 0, states: null }),
+    );
+    expect(await nullStates.getFlights(box)).toEqual([]);
+  });
+
+  it("throws RateLimitError on 429", async () => {
+    const provider = createOpenSkyProvider(fetchReturning({}, 429));
+    await expect(provider.getFlights(box)).rejects.toBeInstanceOf(
+      RateLimitError,
+    );
+  });
+
+  it("throws UpstreamError on other non-OK responses (500)", async () => {
+    const provider = createOpenSkyProvider(fetchReturning({}, 500));
+    await expect(provider.getFlights(box)).rejects.toBeInstanceOf(
+      UpstreamError,
+    );
+  });
+
+  it("propagates a network error (fetch rejects)", async () => {
+    const provider = createOpenSkyProvider((async () => {
+      throw new Error("network down");
+    }) as unknown as typeof fetch);
+    await expect(provider.getFlights(box)).rejects.toThrow("network down");
   });
 });

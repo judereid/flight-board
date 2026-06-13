@@ -28,8 +28,14 @@ export function createServer(cache: FlightCache): Server {
     const url = new URL(req.url ?? "/", "http://localhost");
 
     if (url.pathname === "/api/flights") {
+      const { flights, lastUpdated } = cache.getSnapshot();
+      const body = {
+        flights,
+        lastUpdated:
+          lastUpdated === null ? null : new Date(lastUpdated).toISOString(),
+      };
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(cache.getSnapshot()));
+      res.end(JSON.stringify(body));
       return;
     }
 

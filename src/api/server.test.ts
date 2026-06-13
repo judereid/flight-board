@@ -1,7 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import type { Flight } from "../domain/flight.js";
-import type { FlightCache } from "../poller/poller.js";
+import type { FlightCache, Snapshot } from "../poller/poller.js";
 import { createServer } from "./server.js";
 
 const sampleFlights: Flight[] = [
@@ -16,8 +16,8 @@ const sampleFlights: Flight[] = [
   },
 ];
 
-function cacheOf(flights: Flight[]): FlightCache {
-  return { getSnapshot: () => flights };
+function cacheOf(snapshot: Snapshot): FlightCache {
+  return { getSnapshot: () => snapshot };
 }
 
 async function withServer(
@@ -37,20 +37,30 @@ async function withServer(
 }
 
 describe("GET /api/flights", () => {
-  it("returns the cached snapshot as JSON", async () => {
-    await withServer(cacheOf(sampleFlights), async (baseUrl) => {
-      const res = await fetch(`${baseUrl}/api/flights`);
-      expect(res.status).toBe(200);
-      expect(res.headers.get("content-type")).toMatch(/application\/json/);
-      expect(await res.json()).toEqual(sampleFlights);
-    });
+  it("returns the cached snapshot as { flights, lastUpdated } JSON", async () => {
+    const ts = 1700000000000;
+    await withServer(
+      cacheOf({ flights: sampleFlights, lastUpdated: ts }),
+      async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/api/flights`);
+        expect(res.status).toBe(200);
+        expect(res.headers.get("content-type")).toMatch(/application\/json/);
+        expect(await res.json()).toEqual({
+          flights: sampleFlights,
+          lastUpdated: new Date(ts).toISOString(),
+        });
+      },
+    );
   });
 
-  it("returns an empty array when the cache is empty", async () => {
-    await withServer(cacheOf([]), async (baseUrl) => {
-      const res = await fetch(`${baseUrl}/api/flights`);
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual([]);
-    });
+  it("reports lastUpdated null before the first successful poll", async () => {
+    await withServer(
+      cacheOf({ flights: [], lastUpdated: null }),
+      async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/api/flights`);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ flights: [], lastUpdated: null });
+      },
+    );
   });
 });

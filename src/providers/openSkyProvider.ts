@@ -1,6 +1,10 @@
 import type { BoundingBox } from "../domain/boundingBox.js";
 import type { Flight } from "../domain/flight.js";
+import { RateLimitError, UpstreamError } from "./errors.js";
 import type { FlightProvider } from "./flightProvider.js";
+
+/** OpenSky returns 429 when the anonymous rate limit is exceeded. */
+const HTTP_TOO_MANY_REQUESTS = 429;
 
 const STATES_URL = "https://opensky-network.org/api/states/all";
 
@@ -61,8 +65,12 @@ export function createOpenSkyProvider(
 
       const res = await fetchFn(url);
       if (!res.ok) {
-        throw new Error(
+        if (res.status === HTTP_TOO_MANY_REQUESTS) {
+          throw new RateLimitError();
+        }
+        throw new UpstreamError(
           `OpenSky request failed: ${res.status} ${res.statusText}`,
+          res.status,
         );
       }
       const body = (await res.json()) as StatesResponse;

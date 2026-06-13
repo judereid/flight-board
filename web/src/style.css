@@ -54,3 +54,12 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.status {
+  position: fixed;
+  right: 2vw;
+  bottom: 1.5vh;
+  font-size: clamp(0.7rem, 1.5vw, 1rem);
+  letter-spacing: 0.05em;
+  color: #8a7a12;
+}

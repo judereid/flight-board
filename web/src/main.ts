@@ -12,6 +12,11 @@ interface Flight {
   headingDeg: number | null;
 }
 
+interface Snapshot {
+  flights: Flight[];
+  lastUpdated: string | null; // ISO 8601, or null before the first successful poll
+}
+
 const COLUMNS = ["FLIGHT", "ALT", "SPEED", "HEADING", "COUNTRY"] as const;
 
 // How often the browser re-fetches the backend's cached snapshot. The backend
@@ -19,6 +24,24 @@ const COLUMNS = ["FLIGHT", "ALT", "SPEED", "HEADING", "COUNTRY"] as const;
 const REFRESH_MS = 5000;
 
 const app = document.querySelector<HTMLElement>("#app");
+
+// Staleness indicator — a small fixed line, kept outside #app so it survives the
+// board re-render. (Just exposing lastUpdated; richer styling is out of scope.)
+const statusEl = document.createElement("div");
+statusEl.className = "status";
+document.body.append(statusEl);
+
+function updateStatus(lastUpdated: string | null): void {
+  if (lastUpdated === null) {
+    statusEl.textContent = "waiting for first update…";
+    return;
+  }
+  const secs = Math.max(
+    0,
+    Math.round((Date.now() - Date.parse(lastUpdated)) / 1000),
+  );
+  statusEl.textContent = `updated ${secs}s ago`;
+}
 
 function num(value: number | null): string {
   return value === null ? "—" : String(Math.round(value));
@@ -74,8 +97,9 @@ function render(flights: Flight[]): void {
 async function load(): Promise<void> {
   try {
     const res = await fetch("/api/flights");
-    const flights = (await res.json()) as Flight[];
-    render(flights);
+    const snapshot = (await res.json()) as Snapshot;
+    render(snapshot.flights);
+    updateStatus(snapshot.lastUpdated);
   } catch (err) {
     // Keep the last rendered board on a transient fetch error; try again next tick.
     console.error("Failed to refresh flights:", err);
