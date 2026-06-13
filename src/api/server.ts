@@ -1,0 +1,64 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { createServer as createHttpServer, type Server } from "node:http";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Config } from "../config.js";
+
+/** Built frontend lives here (Vite outputs web/dist); one process serves API + this. */
+const WEB_DIST = fileURLToPath(new URL("../../web/dist", import.meta.url));
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".json": "application/json; charset=utf-8",
+};
+
+/**
+ * Build the HTTP server: `GET /api/flights` returns the current flights (an empty
+ * array in this slice), everything else is served from the built frontend.
+ * `config` is unused for now but is the seam for later slices (poller/cache).
+ */
+export function createServer(_config: Config): Server {
+  return createHttpServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+
+    if (url.pathname === "/api/flights") {
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end("[]");
+      return;
+    }
+
+    await serveStatic(url.pathname, res);
+  });
+}
+
+async function serveStatic(
+  pathname: string,
+  res: import("node:http").ServerResponse,
+): Promise<void> {
+  // Resolve within WEB_DIST and reject any path that escapes it.
+  const relative =
+    pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const filePath = normalize(join(WEB_DIST, relative));
+  if (!filePath.startsWith(WEB_DIST)) {
+    res.writeHead(403).end("Forbidden");
+    return;
+  }
+
+  try {
+    const info = await stat(filePath);
+    if (!info.isFile()) throw new Error("not a file");
+    res.writeHead(200, {
+      "Content-Type":
+        CONTENT_TYPES[extname(filePath)] ?? "application/octet-stream",
+    });
+    createReadStream(filePath).pipe(res);
+  } catch {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Not found. Build the frontend with `npm run build:web`.");
+  }
+}
