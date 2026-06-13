@@ -1,5 +1,7 @@
 :root {
   color-scheme: dark;
+  --amber: #f5c518;
+  --tile-bg: #1a1a1a;
 }
 
 html,
@@ -10,51 +12,101 @@ body {
 
 body {
   background: #0a0a0a;
-  color: #f5c518;
+  color: var(--amber);
   font-family: "Courier New", monospace;
+  overflow: hidden;
 }
 
 #app {
   min-height: 100vh;
 }
 
-#app.empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(2rem, 12vw, 12rem);
-  font-weight: 700;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-}
-
+/* --- Board layout ------------------------------------------------------ */
 .board {
   display: flex;
   flex-direction: column;
-  padding: 2vh 3vw;
-  gap: 0.5rem;
+  gap: clamp(0.3rem, 1.2vh, 0.8rem);
+  padding: 4vh 3vw;
+  perspective: 800px;
 }
 
 .row {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 3fr;
-  gap: 1rem;
-  font-size: clamp(1rem, 3vw, 2.5rem);
-  letter-spacing: 0.08em;
+  display: flex;
+  gap: clamp(0.6rem, 2vw, 2rem);
+  font-size: clamp(1rem, 3.2vw, 2.6rem);
 }
 
+.cell {
+  display: flex;
+  gap: 2px;
+}
+
+/* --- Split-flap tiles -------------------------------------------------- */
+.tile {
+  display: inline-block;
+  min-width: 0.72em;
+  text-align: center;
+  padding: 0.08em 0.04em;
+  background-color: var(--tile-bg);
+  /* Hairline across the middle, like a flap seam. */
+  background-image: linear-gradient(
+    transparent calc(50% - 1px),
+    #000 50%,
+    transparent calc(50% + 1px)
+  );
+  border-radius: 3px;
+  box-shadow:
+    inset 0 -1px 0 #000,
+    inset 0 1px 0 #2c2c2c;
+}
+
+.tile.flip {
+  transform-origin: center;
+  animation: flap 240ms ease-in;
+}
+
+@keyframes flap {
+  0% {
+    transform: rotateX(0deg);
+  }
+  49% {
+    transform: rotateX(-90deg);
+    filter: brightness(0.4);
+  }
+  50% {
+    transform: rotateX(90deg);
+    filter: brightness(0.4);
+  }
+  100% {
+    transform: rotateX(0deg);
+  }
+}
+
+/* --- Header (after base .tile so specificity ascends) ------------------ */
 .row.header {
+  margin-bottom: 0.6rem;
   color: #8a7a12;
-  border-bottom: 2px solid #2a2a2a;
-  padding-bottom: 0.4rem;
 }
 
-.row span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.row.header .tile {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
 }
 
+/* --- Empty state (same board style) ------------------------------------ */
+.board-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  gap: 4px;
+  font-size: clamp(2rem, 11vw, 11rem);
+  letter-spacing: 0.05em;
+  perspective: 800px;
+}
+
+/* --- Staleness --------------------------------------------------------- */
 .status {
   position: fixed;
   right: 2vw;
@@ -62,4 +114,13 @@ body {
   font-size: clamp(0.7rem, 1.5vw, 1rem);
   letter-spacing: 0.05em;
   color: #8a7a12;
+}
+
+.status.stale {
+  color: #c0392b;
+}
+
+/* Placed last so it overrides the display of whatever it hides. */
+.hidden {
+  display: none;
 }
