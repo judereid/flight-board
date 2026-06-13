@@ -4,6 +4,8 @@ import { createServer as createHttpServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Config } from "../config.js";
+import { boundingBox } from "../domain/boundingBox.js";
+import type { FlightProvider } from "../providers/flightProvider.js";
 
 /** Built frontend lives here (Vite outputs web/dist); one process serves API + this. */
 const WEB_DIST = fileURLToPath(new URL("../../web/dist", import.meta.url));
@@ -18,17 +20,33 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 
 /**
- * Build the HTTP server: `GET /api/flights` returns the current flights (an empty
- * array in this slice), everything else is served from the built frontend.
- * `config` is unused for now but is the seam for later slices (poller/cache).
+ * Build the HTTP server: `GET /api/flights` returns the current flights for the
+ * configured bounding box via the provider; everything else is served from the
+ * built frontend. (Per-request fetch is fine for this slice; slice 2 adds the
+ * poller + cache so the upstream isn't hit on every request.)
  */
-export function createServer(_config: Config): Server {
+export function createServer(config: Config, provider: FlightProvider): Server {
+  const box = boundingBox(config.lat, config.lon, config.radiusKm);
+
   return createHttpServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
 
     if (url.pathname === "/api/flights") {
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      res.end("[]");
+      try {
+        const flights = await provider.getFlights(box);
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+        });
+        res.end(JSON.stringify(flights));
+      } catch (err) {
+        // Minimal guard so a failed upstream call doesn't hang the socket.
+        // Real resilience (last-good / rate-limit handling) is slice 3.
+        console.error("GET /api/flights failed:", err);
+        res.writeHead(500, {
+          "Content-Type": "application/json; charset=utf-8",
+        });
+        res.end(JSON.stringify({ error: "Failed to fetch flights" }));
+      }
       return;
     }
 
