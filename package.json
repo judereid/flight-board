@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npm run build:web && tsx watch src/index.ts",
+    "dev": "npm run build:web && tsx watch --env-file-if-exists=.env src/index.ts",
     "build:web": "vite build web",
     "build": "npm run build:web",
     "typecheck": "tsc --noEmit",
