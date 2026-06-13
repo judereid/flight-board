@@ -14,6 +14,10 @@ interface Flight {
 
 const COLUMNS = ["FLIGHT", "ALT", "SPEED", "HEADING", "COUNTRY"] as const;
 
+// How often the browser re-fetches the backend's cached snapshot. The backend
+// polls the upstream on its own interval; the browser only ever hits /api/flights.
+const REFRESH_MS = 5000;
+
 const app = document.querySelector<HTMLElement>("#app");
 
 function num(value: number | null): string {
@@ -68,9 +72,15 @@ function render(flights: Flight[]): void {
 }
 
 async function load(): Promise<void> {
-  const res = await fetch("/api/flights");
-  const flights = (await res.json()) as Flight[];
-  render(flights);
+  try {
+    const res = await fetch("/api/flights");
+    const flights = (await res.json()) as Flight[];
+    render(flights);
+  } catch (err) {
+    // Keep the last rendered board on a transient fetch error; try again next tick.
+    console.error("Failed to refresh flights:", err);
+  }
 }
 
 void load();
+setInterval(() => void load(), REFRESH_MS);

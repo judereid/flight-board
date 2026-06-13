@@ -2,3 +2,6 @@ node_modules/
 web/dist/
 .env
 *.log
+
+# macOS
+.DS_Store
