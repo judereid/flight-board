@@ -11,6 +11,7 @@ planning happens per-slice in a fresh session (plan-task), then is discarded wit
 - [x] **Slice 3 — resilience**: handle empty / error / rate-limited upstream — serve last-good, never crash; tests per failure mode.
 - [x] **Slice 4 — flickerboard**: split-flap rendering, full-screen, updates without flash or layout jump.
 - [x] **Slice 5 — polish**: README (what / why / non-goals / run) + final review pass.
+- [x] **Slice 6 — post-review hardening** (`slice-6.md`): fetch timeout, doc/honesty fixes, path-traversal test — the fix list from `final-review.md`.
 
 ## Non-goals (state in README so scope reads as chosen)
 No history, no map, no auth, no DB, no mobile layout, single configured location.

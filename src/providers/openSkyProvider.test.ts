@@ -23,7 +23,7 @@ const sample = {
       1,
       1,
       174.8,
-      174.77,
+      -41.3,
       3200.5,
       false,
       220.4,
@@ -38,7 +38,7 @@ const sample = {
       1,
       1,
       174.9,
-      174.6,
+      -41.2,
       null,
       false,
       null,
@@ -80,7 +80,7 @@ describe("OpenSkyProvider mapping", () => {
       {
         callsign: "ANZ123",
         originCountry: "New Zealand",
-        lat: 174.77,
+        lat: -41.3,
         lon: 174.8,
         altitudeM: 3200.5,
         speedMs: 220.4,
@@ -89,13 +89,38 @@ describe("OpenSkyProvider mapping", () => {
       {
         callsign: "",
         originCountry: "Australia",
-        lat: 174.6,
+        lat: -41.2,
         lon: 174.9,
         altitudeM: null,
         speedMs: null,
         headingDeg: null,
       },
     ]);
+  });
+
+  it("passes an abort signal to fetch so a hung request can't stall the poller", async () => {
+    let init: RequestInit | undefined;
+    const spyFetch = (async (_input: string | URL, options?: RequestInit) => {
+      init = options;
+      return new Response(JSON.stringify({ time: 0, states: null }), {
+        status: 200,
+      });
+    }) as unknown as typeof fetch;
+
+    const provider = createOpenSkyProvider(spyFetch, 5000);
+    await provider.getFlights(box);
+
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("propagates an abort error (timed-out fetch) rather than hanging", async () => {
+    const provider = createOpenSkyProvider(
+      (async () => {
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }) as unknown as typeof fetch,
+      5000,
+    );
+    await expect(provider.getFlights(box)).rejects.toThrow(/abort/i);
   });
 
   it("requests the configured bounding box", async () => {

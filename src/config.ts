@@ -11,6 +11,8 @@ export interface Config {
   radiusKm: number;
   /** How often the backend polls the upstream API, seconds. */
   pollIntervalS: number;
+  /** Abort an upstream fetch after this many seconds so a hung poll can't stall forever. */
+  fetchTimeoutS: number;
   /** Port the server listens on. */
   port: number;
 }
@@ -28,6 +30,7 @@ const SPECS: Record<keyof Config, NumberSpec> = {
   lon: { envKey: "FLIGHTBOARD_LON", min: -180, max: 180 },
   radiusKm: { envKey: "FLIGHTBOARD_RADIUS_KM", min: 0, max: 20_000 },
   pollIntervalS: { envKey: "FLIGHTBOARD_POLL_INTERVAL_S", min: 1, max: 86_400 },
+  fetchTimeoutS: { envKey: "FLIGHTBOARD_FETCH_TIMEOUT_S", min: 1, max: 300 },
   port: { envKey: "PORT", min: 0, max: 65_535 },
 };
 
@@ -55,6 +58,7 @@ export function loadConfig(env: Env = process.env): Config {
     lon: parseNumber(env, SPECS.lon),
     radiusKm: parseNumber(env, SPECS.radiusKm),
     pollIntervalS: parseNumber(env, SPECS.pollIntervalS),
+    fetchTimeoutS: parseNumber(env, SPECS.fetchTimeoutS),
     port: parseNumber(env, SPECS.port),
   };
 }

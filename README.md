@@ -11,7 +11,9 @@ frontend.
 
 ## What it is
 
-Point it at a location (lat/lon + radius) and it shows what's flying over, one row per flight:
+Point it at a location (lat/lon + radius) and it shows what's flying over, one row per flight.
+The radius defines a **bounding box** — a rectangle, not a true circle — sent to the upstream API,
+so its corners reach out to ~√2× the configured km:
 
 ```
 FLIGHT     ALT   SPEED  HEADING  COUNTRY
@@ -40,9 +42,10 @@ OpenSky  ──poll every N s──▶  Poller ──▶ last-good cache
   **last-good cache**. The browser only ever hits our own `/api/flights`.
 - The fetch is hidden behind a **`FlightProvider` port**, so the upstream is swappable and mockable.
 - It's **resilient**: on an upstream error the cache keeps serving the last good snapshot; on a
-  rate-limit (HTTP 429) it backs off exponentially instead of hammering; an empty response is a
-  genuine "no flights overhead", not an error. The board never crashes, and the API never 500s
-  because of the upstream.
+  rate-limit (HTTP 429) it backs off exponentially instead of hammering; a hung connection is
+  aborted by a fetch timeout so it can't stall the poller; an empty response is a genuine "no
+  flights overhead", not an error. The board never crashes, and the API never 500s because of the
+  upstream.
 - The snapshot carries a `lastUpdated` timestamp so the display can show **staleness**.
 
 ## Architecture
@@ -107,8 +110,9 @@ template). Missing or invalid values fail fast with a clear error.
 | --- | --- | --- |
 | `FLIGHTBOARD_LAT` | Latitude of the board's "overhead" centre. | `-41.2865` (Wellington, NZ) |
 | `FLIGHTBOARD_LON` | Longitude of the centre. | `174.7762` |
-| `FLIGHTBOARD_RADIUS_KM` | Radius around the centre that counts as "overhead". | `15` |
+| `FLIGHTBOARD_RADIUS_KM` | Size of the "overhead" area, as a radius in km. Realized as a bounding box, so corners reach ~√2× this. | `15` |
 | `FLIGHTBOARD_POLL_INTERVAL_S` | How often the backend polls the upstream (seconds; keep ≥ 10 to respect rate limits). | `15` |
+| `FLIGHTBOARD_FETCH_TIMEOUT_S` | Abort an upstream fetch after this many seconds so a hung connection can't stall the poller. | `10` |
 | `PORT` | Port the server listens on. | `8080` |
 
 ## Non-goals (chosen scope)

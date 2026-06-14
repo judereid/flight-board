@@ -20,8 +20,8 @@ polls a flight API on a schedule, caches the last good result, and serves a brow
 - One slice = one commit; the message references the spec file.
 
 ## Architecture (keep this shape)
-- `src/config.ts` — typed, validated config from env (lat, lon, radius_km, poll_interval_s, port). The single source of constants; no magic numbers elsewhere.
-- `src/domain/` — pure functions + types: flight model, bounding-box from (lat, lon, radius), filter/sort. Most tests live here.
+- `src/config.ts` — typed, validated config from env (lat, lon, radius_km, poll_interval_s, fetch_timeout_s, port). The single source of constants; no magic numbers elsewhere.
+- `src/domain/` — pure functions + types: the `Flight` model and the bounding-box from (lat, lon, radius). Filtering is the upstream box query; sorting lives in `web/src/board.ts`. Most tests live here.
 - `src/providers/` — `FlightProvider` interface (port) + `OpenSkyProvider`. The upstream is swappable; mock the port in tests.
 - `src/poller/` — scheduled poll + last-good in-memory cache. The browser never calls the upstream directly.
 - `src/api/` — `GET /api/flights` returns normalized current flights; also serves the built frontend.

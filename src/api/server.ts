@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer as createHttpServer, type Server } from "node:http";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FlightCache } from "../poller/poller.js";
 
@@ -43,15 +43,18 @@ export function createServer(cache: FlightCache): Server {
   });
 }
 
-async function serveStatic(
+/** Exported for testing the path-traversal guard directly. */
+export async function serveStatic(
   pathname: string,
   res: import("node:http").ServerResponse,
 ): Promise<void> {
-  // Resolve within WEB_DIST and reject any path that escapes it.
+  // Resolve within WEB_DIST and reject any path that escapes it. Compare against
+  // WEB_DIST + sep (not a bare prefix) so a sibling like `web/dist-evil` — which
+  // shares the "web/dist" string prefix — can't satisfy the check.
   const relative =
     pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const filePath = normalize(join(WEB_DIST, relative));
-  if (!filePath.startsWith(WEB_DIST)) {
+  if (filePath !== WEB_DIST && !filePath.startsWith(WEB_DIST + sep)) {
     res.writeHead(403).end("Forbidden");
     return;
   }

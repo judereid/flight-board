@@ -6,6 +6,7 @@ const validEnv = {
   FLIGHTBOARD_LON: "174.7762",
   FLIGHTBOARD_RADIUS_KM: "15",
   FLIGHTBOARD_POLL_INTERVAL_S: "15",
+  FLIGHTBOARD_FETCH_TIMEOUT_S: "10",
   PORT: "8080",
 };
 
@@ -16,6 +17,7 @@ describe("loadConfig", () => {
       lon: 174.7762,
       radiusKm: 15,
       pollIntervalS: 15,
+      fetchTimeoutS: 10,
       port: 8080,
     });
   });

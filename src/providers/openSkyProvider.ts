@@ -51,9 +51,15 @@ function toFlight(state: StateVector): Flight | null {
  * FlightProvider backed by OpenSky's anonymous `states/all` endpoint. `fetchFn`
  * is injectable so tests pass a fake — no live network in tests. (Anonymous
  * access is rate-limited; server-side polling/cache comes in slice 2.)
+ *
+ * `timeoutMs` (config-derived, from `FLIGHTBOARD_FETCH_TIMEOUT_S`) aborts a hung
+ * request so it can't stall the poller forever — a timed-out fetch rejects with
+ * an AbortError, which the poller catches and retains last-good. Omitting it
+ * (the default) means no timeout; production always supplies one.
  */
 export function createOpenSkyProvider(
   fetchFn: typeof fetch = fetch,
+  timeoutMs?: number,
 ): FlightProvider {
   return {
     async getFlights(box: BoundingBox): Promise<Flight[]> {
@@ -63,7 +69,12 @@ export function createOpenSkyProvider(
       url.searchParams.set("lamax", String(box.lamax));
       url.searchParams.set("lomax", String(box.lomax));
 
-      const res = await fetchFn(url);
+      const res = await fetchFn(
+        url,
+        timeoutMs === undefined
+          ? undefined
+          : { signal: AbortSignal.timeout(timeoutMs) },
+      );
       if (!res.ok) {
         if (res.status === HTTP_TOO_MANY_REQUESTS) {
           throw new RateLimitError();

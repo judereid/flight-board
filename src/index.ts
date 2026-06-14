@@ -5,7 +5,7 @@ import { createPoller, systemClock } from "./poller/poller.js";
 import { createOpenSkyProvider } from "./providers/openSkyProvider.js";
 
 const config = loadConfig();
-const provider = createOpenSkyProvider();
+const provider = createOpenSkyProvider(fetch, config.fetchTimeoutS * 1000);
 const box = boundingBox(config.lat, config.lon, config.radiusKm);
 
 const poller = createPoller({
